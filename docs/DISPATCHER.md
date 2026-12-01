@@ -58,8 +58,9 @@ Fields:
 | `irc.nick` | Nick the dispatcher uses on the IRC server. Defaults to `<project>-dispatcher`. |
 | `irc.project_channel` | Fallback channel for errors and project-level events. Defaults to `#<project>-leads`. |
 | `irc.server` / `irc.port` | IRCv3 server address. Defaults to `127.0.0.1:6667`. |
-| `irc.interval_seconds` | Tick interval. Min 5s; 60s is sane for most repos. |
+| `irc.interval_seconds` | Default poll interval for every plugin that doesn't set its own. Min 5s; 60s is sane for most repos. |
 | `plugins.<name>` | Per-plugin config slice. Keys list the enabled plugins (in emission order). |
+| `plugins.<name>.interval_seconds` | Optional. Poll this plugin every this many seconds. Unset uses `irc.interval_seconds`. Min 5s. The daemon wakes every second and does a full pass (config, IRC sync, delivery, heartbeat) only when a plugin is due, or `irc.interval_seconds` has passed. Daemon only; a restart runs every plugin once. `linear-issues` and `linear-new-issues` share one Linear quota, so set both. |
 | `plugin_paths` | Optional `[path, ...]` of external plugin modules to load before the registry is walked. Relative paths resolve against `.orchestrator/`. See [PLUGINS.md](./PLUGINS.md). |
 | `plugins.github-prs.watched` | `[{"number": N, "repo"?: "OWNER/NAME", "channels"?: [...]}]` |
 | `plugins.github-issues.watched` | Same shape as `plugins.github-prs.watched`. |
@@ -70,13 +71,18 @@ Fields:
 | `plugins.circleci.failure_hint` | Optional template appended to a failed-workflow line, e.g. `"my-tool log {slug} {job}"`. `{slug}` is the project slug and `{job}` the first failed job's number. Unset by default. |
 
 For watched entries, `repo` defaults to the top-level in single mode and is
-required per entry in multi mode. `channels` adds destinations on top of the
-auto-routed issue channel.
+required per entry in multi mode. `channels` replaces the auto-routed issue
+channel: an entry that names channels joins and posts to only those. An entry
+with no `channels` uses the auto-routed `#<project>-issue-<N>` (Linear:
+`#<project>-issue-<team>-<N>`). Each channel the dispatcher joins counts against
+the server's per-client limit, so naming channels also keeps the count down.
 
 ### Cross-repo PR closures
 
 `closingIssuesReferences` can cross repos — a PR in A may close an issue in
-B. Each linked-issue channel is slugged from its own repo, not the PR's:
+B. Each linked-issue channel is slugged from its own repo, not the PR's. This
+applies to watches with no `channels`; a PR watch that names channels posts only
+to those:
 
 - **Multi-repo:** PR `org/a#25` closing `org/b#14` routes to
   `#<project>-b-issue-14`. If `org/b` is also watched, PR-side and issue-side

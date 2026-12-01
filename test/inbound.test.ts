@@ -1,16 +1,17 @@
-import { describe, it, expect, beforeAll } from 'bun:test'
-import { startErgo, isErgoAvailable, type ErgoContext } from './helpers/ergo.js'
+import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
+import { startErgo, isErgoAvailable, type ErgoLifecycle } from './helpers/ergo.js'
 import { startMcpInProcess } from './helpers/mcp-inprocess.js'
 import { messagePredicate, eventPredicate } from './helpers/mcp-core.js'
 import { connectPeer } from './helpers/peer.js'
 import { toolText } from './helpers/tool.js'
 
 describe.if(isErgoAvailable())('inbound notifications', () => {
-  let ergo: ErgoContext
+  let ergo: ErgoLifecycle
 
   beforeAll(async () => {
     ergo = (await startErgo())!
   })
+  afterAll(async () => { await ergo?.cleanup() })
 
   it('peer→channel: notification has correct meta', async () => {
     const mcp = await startMcpInProcess(ergo, 'ip-in-mcp1')
@@ -250,6 +251,24 @@ describe.if(isErgoAvailable())('inbound notifications', () => {
     const n = await mcp.waitForNotification(messagePredicate({ isDirect: true, content: 'hey there' }))
 
     expect(n.meta.mention).toBe('true')
+  })
+
+  it('peer TOPIC change: notification with event=topic, then cleared', async () => {
+    const peer = await connectPeer(ergo, 'ip-in-topic-peer')
+    await peer.joinChannel('#ip-in-topic')
+    const mcp = await startMcpInProcess(ergo, 'ip-in-topic')
+    await mcp.client.callTool({ name: 'channel_join', arguments: { channel: '#ip-in-topic' } })
+
+    peer.setTopic('#ip-in-topic', 'new rules')
+    const n = await mcp.waitForNotification(eventPredicate('topic', { channel: '#ip-in-topic' }))
+    expect(n.content).toBe('new rules')
+    expect(n.meta.sender).toBe('ip-in-topic-peer')
+    expect(n.meta.isDirect).toBe('false')
+
+    peer.setTopic('#ip-in-topic', '')
+    const isTopic = eventPredicate('topic', { channel: '#ip-in-topic' })
+    const cleared = await mcp.waitForNotification(n => isTopic(n) && n.content === '(topic cleared)')
+    expect(cleared.content).toBe('(topic cleared)')
   })
 
   // ---- seenBy attribute -------------------------------------------------------

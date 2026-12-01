@@ -22,6 +22,7 @@ function makeMockClient() {
   const client: RoostIrcClient = {
     connect: () => {},
     isReady: () => true,
+    registrationFailure: () => null,
     join: async () => ({ ok: true, members: [] }),
     leave: async () => true,
     say: (target, text) => { said.push({ target, text }); return { chunks: 1, mode: 'single' } },
@@ -30,6 +31,7 @@ function makeMockClient() {
     getHistory: () => [],
     chathistoryLatest: async () => null,
     getUsers: () => [],
+    getTopic: () => undefined,
     getUnread: () => new Map<string, UnreadInfo>(),
     ackUnread: () => {},
     clearDedupeCache: () => {},
