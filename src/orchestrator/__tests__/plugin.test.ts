@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
+import { describe, it, expect, beforeAll, afterAll, spyOn } from 'bun:test'
 import {
   BasePlugin,
   priorityOf,
@@ -8,8 +8,10 @@ import {
   registerPlugin,
   unregisterPlugin,
   getPluginFactory,
+  markRegisteredAsBundled,
+  registeredPlugins,
 } from '../plugin.js'
-import { resolveRepoEntry, type OrchestratorConfig } from '../config.js'
+import type { OrchestratorConfig } from '../config.js'
 import { dispatchMessages } from '../dispatch.js'
 import type { RoostIrcClient } from '../../irc-client.js'
 
@@ -44,23 +46,6 @@ describe('BasePlugin.resolveChannels', () => {
   })
 })
 
-describe('resolveRepoEntry', () => {
-  it('returns repo, number, and channels (defaulting channels to [])', () => {
-    expect(resolveRepoEntry({ number: 5 }, 'org/repo')).toEqual({ repo: 'org/repo', number: 5, channels: [] })
-  })
-
-  it('honors entry-specific repo override', () => {
-    expect(resolveRepoEntry({ repo: 'other/repo', number: 5 }, 'org/repo')).toEqual({ repo: 'other/repo', number: 5, channels: [] })
-  })
-
-  it('passes channels through', () => {
-    expect(resolveRepoEntry({ number: 5, channels: ['#a', '#b'] }, 'org/repo')).toEqual({ repo: 'org/repo', number: 5, channels: ['#a', '#b'] })
-  })
-
-  it('throws when no repo available', () => {
-    expect(() => resolveRepoEntry({ number: 5 })).toThrow(/missing repo/)
-  })
-})
 
 // End-to-end seam test: a stub plugin defines its own event kind and config
 // slice, registers via the registry, and ticks through dispatch. Proves the
@@ -211,9 +196,23 @@ describe('registerPlugin collision guard', () => {
     }
   })
 
-  it('rejects an external attempt to shadow a built-in name', async () => {
+  it('lets a later registration replace a built-in once, then guards it again', async () => {
     await import('../registry.js')
-    expect(() => registerPlugin('github-prs', (dc) => new StubPlugin(dc))).toThrow(/already registered: github-prs/)
+    const bundled = getPluginFactory('github-prs')!
+    const description = registeredPlugins().find(p => p.name === 'github-prs')?.description
+    const logs = spyOn(process.stderr, 'write').mockImplementation(() => true)
+    try {
+      const external = (dc: string) => new StubPlugin(dc)
+      registerPlugin('github-prs', external)
+      expect(getPluginFactory('github-prs')).toBe(external)
+      expect(logs.mock.calls.map(c => String(c[0])).join('')).toContain('github-prs: replacing the bundled plugin')
+      expect(() => registerPlugin('github-prs', (dc) => new StubPlugin(dc))).toThrow(/already registered: github-prs/)
+    } finally {
+      logs.mockRestore()
+      unregisterPlugin('github-prs')
+      registerPlugin('github-prs', bundled, description)
+      markRegisteredAsBundled()
+    }
   })
 
   it('unregisterPlugin returns true when present, false when absent', () => {
