@@ -199,9 +199,9 @@ describe('claude-opus-5-5 and claude-sonnet-5-5 rates', () => {
     })
   })
 
-  it('prices Sonnet 5.5 at $2/$10', () => {
+  it('prices Sonnet 5.5 at $2/$10 with cache reads at 0.05x input', () => {
     expect(PRICING['claude-sonnet-5-5']).toEqual({
-      input: 2, output: 10, cache_creation_5m: 2.50, cache_creation_1h: 4, cache_read: 0.20,
+      input: 2, output: 10, cache_creation_5m: 2.50, cache_creation_1h: 4, cache_read: 0.10,
     })
   })
 })

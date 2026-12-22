@@ -55,8 +55,8 @@ export const PRICING: Readonly<Record<string, ModelPricing>> = {
   'claude-opus-4-1':            { input: 15, output: 75, cache_creation_5m: 18.75, cache_creation_1h: 30,  cache_read: 1.50 },
   // Sonnet 5.6 — $2 base input, cache reads at 0.05x input. Rates from the Anthropic pricing page, retrieved 2026-12-22.
   'claude-sonnet-5-6':              { input: 2,  output: 10, cache_creation_5m: 2.50,  cache_creation_1h: 4,   cache_read: 0.10 },
-  // Sonnet 5.5 — same rates as Sonnet 5.
-  'claude-sonnet-5-5':              { input: 2,  output: 10, cache_creation_5m: 2.50,  cache_creation_1h: 4,   cache_read: 0.20 },
+  // Sonnet 5.5 — $2 base input, cache reads at 0.05x input. Rates from the Anthropic pricing page, retrieved 2026-12-22.
+  'claude-sonnet-5-5':              { input: 2,  output: 10, cache_creation_5m: 2.50,  cache_creation_1h: 4,   cache_read: 0.10 },
   // Sonnet 5 — separate pricing tier from Sonnet 4.x below. Introductory
   // pricing (this row) was scheduled to convert to standard pricing on
   // 2026-09-01, but Anthropic canceled that flip, so the introductory rates
